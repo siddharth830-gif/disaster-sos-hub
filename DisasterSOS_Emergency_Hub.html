@@ -1,0 +1,2327 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DisasterSOS - Unified Disaster Alert, Relief & Emergency Hub</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome Icons 6.5.1 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- QRCode.js for Digital Entry Passes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Canvas Confetti for Pass Celebration -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Outfit', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            sos: {
+              50: '#fff1f2',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+              800: '#9f1239',
+              900: '#881337',
+            }
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+            'beacon': 'beacon 1.5s infinite',
+          },
+          keyframes: {
+            beacon: {
+              '0%, 100%': { transform: 'scale(1)', opacity: '1', boxShadow: '0 0 25px rgba(225, 29, 72, 0.8)' },
+              '50%': { transform: 'scale(1.05)', opacity: '0.9', boxShadow: '0 0 50px rgba(225, 29, 72, 1)' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-primary: #030712;
+      --bg-card: #0f172a;
+      --card-border: #1e293b;
+      --text-main: #f8fafc;
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-card: #ffffff;
+      --card-border: #e2e8f0;
+      --text-main: #0f172a;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #020617; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Navigation tabs styling */
+    .nav-tab-btn {
+      transition: all 0.2s ease-in-out;
+    }
+    .nav-tab-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+    }
+
+    /* Strobe animation */
+    .strobe-screen {
+      animation: strobeEffect 0.25s infinite alternate;
+    }
+    @keyframes strobeEffect {
+      0% { background-color: #ef4444; }
+      100% { background-color: #ffffff; }
+    }
+
+    /* CPR Metronome Beating Animation */
+    .cpr-visual-heart.beating {
+      animation: heartbeat 0.545s infinite;
+    }
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.22); box-shadow: 0 0 35px rgba(239, 68, 68, 1); }
+    }
+
+    /* Leaflet Maps */
+    .leaflet-container {
+      background: #0f172a;
+      border-radius: 0.75rem;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border: 1px solid #334155 !important;
+      border-radius: 12px !important;
+    }
+    .leaflet-popup-tip {
+      background: #0f172a !important;
+    }
+
+    /* Marker bubbles */
+    .marker-bubble {
+      padding: 5px 9px;
+      border-radius: 9999px;
+      color: white;
+      font-weight: 700;
+      font-size: 0.72rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+      border: 2px solid white;
+    }
+    .marker-bubble.green { background: #10b981; }
+    .marker-bubble.yellow { background: #f59e0b; }
+    .marker-bubble.red { background: #ef4444; }
+
+    .user-gps-pulse-marker {
+      width: 20px;
+      height: 20px;
+      background: #3b82f6;
+      border: 3px solid white;
+      border-radius: 50%;
+      position: relative;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.9);
+    }
+    .user-gps-pulse-marker::after {
+      content: '';
+      position: absolute;
+      top: -8px; left: -8px; right: -8px; bottom: -8px;
+      border: 2px solid #3b82f6;
+      border-radius: 50%;
+      animation: pulse-ring 1.8s infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.9); opacity: 1; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .tab-content-panel {
+      display: none;
+      animation: fadeIn 0.25s ease-out;
+    }
+    .tab-content-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+
+  <!-- =========================================================================
+       1. TOP EMERGENCY MARQUEE TICKER (Unified from all 4 files)
+       ========================================================================= -->
+  <div class="bg-gradient-to-r from-red-800 via-rose-600 to-red-800 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-lg z-50 sticky top-0 border-b border-red-400/40">
+    <div class="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+      <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+      <span class="font-black tracking-wider uppercase bg-black/30 px-2 py-0.5 rounded text-[11px]">LIVE DISASTER RADAR</span>
+      <span id="tickerMessage" class="hidden sm:inline">🚨 Real-time Disaster Alerts, Verified Shelters, ICU Beds, Blood Banks & One-Tap SOS active 24/7.</span>
+    </div>
+    <div class="flex items-center gap-2 flex-shrink-0">
+      <button onclick="openAmbulanceModal()" class="px-2.5 py-1 bg-white text-red-700 hover:bg-slate-100 rounded-full font-bold text-[11px] flex items-center gap-1 transition shadow">
+        <i class="fa-solid fa-truck-medical"></i> 108 Ambulance
+      </button>
+      <a href="tel:112" class="px-2.5 py-1 bg-black/40 hover:bg-black/60 text-white rounded-full font-bold text-[11px] flex items-center gap-1 border border-white/30 transition">
+        <i class="fa-solid fa-phone"></i> 112 SOS
+      </a>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       2. MAIN APPLICATION NAVIGATION (Unified Brand & 4-Module Tab Bar)
+       ========================================================================= -->
+  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-9 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Brand Logo & Title -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchMainTab('tab-home')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-amber-500 to-sky-500 flex items-center justify-center shadow-lg shadow-rose-600/30 text-white text-xl">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <div class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
+            DisasterSOS <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">Unified Hub</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Alerts • Rapid SOS • Live Shelters • Hospital ICU Bed Tracker</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (4 Core Modules) -->
+      <nav class="flex items-center gap-1 bg-slate-950 p-1.5 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+        <button id="nav-tab-home" onclick="switchMainTab('tab-home')" class="nav-tab-btn active px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-house"></i> <span>Home / Overview</span>
+        </button>
+        <button id="nav-tab-sos" onclick="switchMainTab('tab-sos')" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> <span>SOS Broadcast</span>
+        </button>
+        <button id="nav-tab-shelters" onclick="switchMainTab('tab-shelters')" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-tents text-emerald-400"></i> <span>Shelter Finder</span>
+        </button>
+        <button id="nav-tab-hospitals" onclick="switchMainTab('tab-hospitals')" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-hospital text-sky-400"></i> <span>Hospitals & Triage</span>
+        </button>
+      </nav>
+
+      <!-- Utility Controls (GPS, Siren, Theme, Auth) -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleSiren()" id="sirenBtn" title="Sound Loud Siren Alarm" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-bullhorn text-rose-400"></i>
+          <span class="hidden md:inline" id="sirenLabel">Siren</span>
+        </button>
+
+        <button onclick="openAuthModal('login')" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition shadow">
+          <i class="fa-solid fa-right-to-bracket mr-1"></i> Login
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       3. MAIN CONTENT CONTAINER
+       ========================================================================= -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+
+    <!-- =======================================================================
+         MODULE 1: HOME & DISASTER ALERT MANAGEMENT DASHBOARD (File 2)
+         ======================================================================= -->
+    <div id="tab-home" class="tab-content-panel active space-y-8">
+      
+      <!-- Hero Section -->
+      <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800 p-8 sm:p-12 shadow-2xl text-center">
+        <div class="absolute -top-24 -left-24 w-80 h-80 bg-rose-600/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-sky-600/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 max-w-3xl mx-auto space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold uppercase tracking-wider">
+            <i class="fa-solid fa-satellite-dish animate-pulse"></i> 24/7 Unified Emergency Network
+          </div>
+          
+          <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white font-display">
+            Stay Safe. Stay Informed. Stay Alert.
+          </h1>
+          
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+            A unified real-time disaster alert and safety management platform — live risk zones, verified emergency relief shelters, ICU bed tracker, audio CPR metronome, and one-tap SOS broadcast.
+          </p>
+
+          <div class="pt-4 flex flex-wrap items-center justify-center gap-3">
+            <button onclick="switchMainTab('tab-sos')" class="px-6 py-3 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-rose-600/30 flex items-center gap-2 transition transform hover:-translate-y-0.5">
+              <i class="fa-solid fa-triangle-exclamation"></i> Instant SOS Broadcast
+            </button>
+            <button onclick="switchMainTab('tab-shelters')" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-sm font-bold border border-slate-700 flex items-center gap-2 transition">
+              <i class="fa-solid fa-tents text-emerald-400"></i> Find Relief Shelters
+            </button>
+            <button onclick="switchMainTab('tab-hospitals')" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-sm font-bold border border-slate-700 flex items-center gap-2 transition">
+              <i class="fa-solid fa-hospital text-sky-400"></i> ICU & Medical Hub
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Real-Time Metrics & Feature Grid (from File 2 & 3) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-rose-500/40 transition flex items-start gap-4">
+          <div class="p-3 bg-rose-500/20 text-rose-400 rounded-xl text-2xl flex-shrink-0">
+            🚨
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Live Alerts & Triage</h3>
+            <p class="text-xs text-slate-400 mt-1">Real-time alerts for flood, cyclone, earthquake, fire and severe storms.</p>
+            <button onclick="switchMainTab('tab-sos')" class="mt-2 text-xs font-bold text-rose-400 hover:underline">Launch SOS →</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-emerald-500/40 transition flex items-start gap-4">
+          <div class="p-3 bg-emerald-500/20 text-emerald-400 rounded-xl text-2xl flex-shrink-0">
+            🗺️
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Shelter Capacity Radar</h3>
+            <p class="text-xs text-slate-400 mt-1">Real-time bed availability, food reserves, clean water & digital entry passes.</p>
+            <button onclick="switchMainTab('tab-shelters')" class="mt-2 text-xs font-bold text-emerald-400 hover:underline">View Shelters →</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-sky-500/40 transition flex items-start gap-4">
+          <div class="p-3 bg-sky-500/20 text-sky-400 rounded-xl text-2xl flex-shrink-0">
+            🏥
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Trauma & ICU Beds</h3>
+            <p class="text-xs text-slate-400 mt-1">Live ICU bed tracking, oxygen stock, blood banks & 110 BPM CPR metronome.</p>
+            <button onclick="switchMainTab('tab-hospitals')" class="mt-2 text-xs font-bold text-sky-400 hover:underline">Medical Hub →</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 hover:border-amber-500/40 transition flex items-start gap-4">
+          <div class="p-3 bg-amber-500/20 text-amber-400 rounded-xl text-2xl flex-shrink-0">
+            🆘
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">One-Tap SOS & Helplines</h3>
+            <p class="text-xs text-slate-400 mt-1">Direct integration with 112, 108, NDRF 1078, SMS and WhatsApp broadcast.</p>
+            <button onclick="switchMainTab('tab-sos')" class="mt-2 text-xs font-bold text-amber-400 hover:underline">Dial Helplines →</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Active Alerts Feed -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-tower-broadcast text-rose-500"></i> Active Regional Disaster Advisories
+          </h2>
+          <span class="text-xs text-slate-400">Updated 2 mins ago</span>
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-4 bg-red-950/40 border border-red-500/30 rounded-2xl flex items-start justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-red-500 text-white font-black text-[10px]">HIGH ALERT</span>
+                <span class="text-xs font-bold text-red-200">Heavy Rainfall & Flash Flood Warning</span>
+              </div>
+              <p class="text-xs text-slate-300">Low-lying riverbank sectors placed under high alert. NDRF rescue battalions stationed at Green Park & Motijheel relief camps.</p>
+            </div>
+            <button onclick="switchMainTab('tab-shelters')" class="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg whitespace-nowrap">
+              Find Evacuation Center
+            </button>
+          </div>
+
+          <div class="p-4 bg-amber-950/40 border border-amber-500/30 rounded-2xl flex items-start justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-black text-[10px]">ADVISORY</span>
+                <span class="text-xs font-bold text-amber-200">Power Grid Precautionary Maintenance</span>
+              </div>
+              <p class="text-xs text-slate-300">Backup generator units active across designated critical trauma centers and community relief halls.</p>
+            </div>
+            <button onclick="switchMainTab('tab-hospitals')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg whitespace-nowrap">
+              Check Hospitals
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- =======================================================================
+         MODULE 2: EMERGENCY SOS & RESCUE HUB (File 4)
+         ======================================================================= -->
+    <div id="tab-sos" class="tab-content-panel space-y-6">
+      
+      <!-- Top Alert Banner -->
+      <div class="bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 bg-amber-500/20 text-amber-400 rounded-xl">
+            <i class="fa-solid fa-shield-halved text-xl"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold text-amber-200">Life-Threatening Situation?</h2>
+            <p class="text-xs text-slate-300">Call national emergency services immediately at <strong class="text-amber-400">112</strong> or trigger the SOS broadcast below.</p>
+          </div>
+        </div>
+        <a href="tel:112" class="w-full sm:w-auto text-center px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm rounded-xl transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-phone"></i> Call 112 Now
+        </a>
+      </div>
+
+      <!-- SOS & LOCATION SECTION -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT: Massive SOS Trigger Card (7 cols) -->
+        <div class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden backdrop-blur shadow-2xl">
+          <div class="absolute -top-24 -right-24 w-72 h-72 bg-rose-600/15 rounded-full blur-3xl pointer-events-none"></div>
+
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold tracking-wider uppercase text-rose-400 bg-rose-500/10 px-3 py-1 rounded-full border border-rose-500/20">
+                <i class="fa-solid fa-satellite-dish mr-1"></i> Rapid Response
+              </span>
+              <span id="gpsStatusBadge" class="text-xs text-slate-400 flex items-center gap-1.5 bg-slate-800/80 px-2.5 py-1 rounded-full">
+                <i class="fa-solid fa-location-crosshairs text-amber-400"></i> Click SOS to Locate
+              </span>
+            </div>
+
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Instant SOS Broadcast</h2>
+            <p class="text-sm text-slate-400 mt-1">Select your emergency type and press SOS. It will automatically lock your GPS position and generate instant alerts.</p>
+
+            <!-- Emergency Type Selector Tags -->
+            <div class="mt-5">
+              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Select Emergency Type:</label>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="emergencyTypes">
+                <button onclick="selectEmergencyType('Trapped / Rescue Needed', this)" class="emergency-type-btn active px-3 py-2 text-xs font-semibold rounded-xl border border-rose-500 bg-rose-600 text-white flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-person-shelter"></i> Trapped / Rescue
+                </button>
+                <button onclick="selectEmergencyType('Medical Emergency', this)" class="emergency-type-btn px-3 py-2 text-xs font-semibold rounded-xl border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-slate-600 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-heart-pulse text-red-400"></i> Medical
+                </button>
+                <button onclick="selectEmergencyType('Flood / Cyclone Hazard', this)" class="emergency-type-btn px-3 py-2 text-xs font-semibold rounded-xl border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-slate-600 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-water text-cyan-400"></i> Flood / Cyclone
+                </button>
+                <button onclick="selectEmergencyType('Fire / Gas Leak', this)" class="emergency-type-btn px-3 py-2 text-xs font-semibold rounded-xl border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-slate-600 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-fire text-amber-400"></i> Fire / Gas
+                </button>
+                <button onclick="selectEmergencyType('Earthquake / Debris', this)" class="emergency-type-btn px-3 py-2 text-xs font-semibold rounded-xl border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-slate-600 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-house-crack text-orange-400"></i> Earthquake
+                </button>
+                <button onclick="selectEmergencyType('General Danger', this)" class="emergency-type-btn px-3 py-2 text-xs font-semibold rounded-xl border border-slate-700 bg-slate-800/90 text-slate-300 hover:border-slate-600 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-circle-exclamation text-yellow-400"></i> Other Danger
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Big Glowing SOS Button Section -->
+          <div class="my-8 flex flex-col items-center justify-center">
+            <div class="relative flex items-center justify-center">
+              <div id="sosPulseRing" class="absolute w-44 h-44 sm:w-52 sm:h-52 rounded-full bg-rose-600/30 animate-ping-slow pointer-events-none"></div>
+
+              <button onclick="triggerSOS()" id="sosMainBtn" class="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-gradient-to-b from-rose-500 to-rose-700 text-white font-black text-2xl sm:text-3xl tracking-widest shadow-2xl flex flex-col items-center justify-center transition-all duration-300 transform active:scale-95 animate-beacon group hover:scale-105 cursor-pointer">
+                <i class="fa-solid fa-triangle-exclamation text-3xl sm:text-4xl mb-1 group-hover:scale-110 transition-transform"></i>
+                <span>SOS</span>
+                <span class="text-[10px] sm:text-xs font-bold tracking-normal opacity-90">SEND ALERT</span>
+              </button>
+            </div>
+            <p id="sosHelpText" class="text-xs text-slate-400 mt-4 text-center">👇 Tap button to trigger emergency broadcast & locate you</p>
+          </div>
+
+          <!-- Live Interactive Map & Location Output -->
+          <div id="locationCard" class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center">
+                  <i class="fa-solid fa-map-location-dot"></i>
+                </div>
+                <div>
+                  <p class="text-xs text-slate-400">Live GPS Coordinates & Address:</p>
+                  <p id="locationCoords" class="text-xs sm:text-sm font-mono font-bold text-slate-200">Waiting for SOS trigger...</p>
+                </div>
+              </div>
+              <button onclick="fetchLocation(true)" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-700 font-medium transition flex items-center gap-1">
+                <i class="fa-solid fa-rotate-right"></i> Refresh GPS
+              </button>
+            </div>
+
+            <!-- Leaflet Interactive Map Container -->
+            <div id="map" class="h-44 w-full rounded-xl border border-slate-800 hidden"></div>
+
+            <!-- Quick Action Buttons -->
+            <div id="shareActionGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800/80">
+              <button onclick="shareWhatsApp()" class="px-3 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md shadow-emerald-900/30">
+                <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp SOS
+              </button>
+              <button onclick="shareSMS()" class="px-3 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition shadow-md shadow-sky-900/30">
+                <i class="fa-solid fa-comment-sms text-base"></i> Send SMS
+              </button>
+              <button onclick="copySOSMessage()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition border border-slate-700">
+                <i class="fa-regular fa-copy text-base"></i> Copy Alert
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT: Personal Contacts & Rescue Toolkit (5 cols) -->
+        <div class="lg:col-span-5 space-y-6 flex flex-col justify-between">
+
+          <!-- Personal Emergency Contacts Card -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 backdrop-blur shadow-xl flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-users-viewfinder text-rose-400"></i>
+                  <h3 class="text-base font-bold text-white">Personal SOS Contacts</h3>
+                </div>
+                <button onclick="openAddContactModal()" class="text-xs px-2.5 py-1 bg-rose-600/20 text-rose-400 hover:bg-rose-600 hover:text-white border border-rose-500/30 rounded-lg transition font-semibold flex items-center gap-1">
+                  <i class="fa-solid fa-plus"></i> Add Contact
+                </button>
+              </div>
+
+              <p class="text-xs text-slate-400 mb-3">Saved in browser memory. Notify them with one-click during an emergency.</p>
+
+              <!-- Contact List Container -->
+              <div id="personalContactsList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <!-- Dynamic Contacts injected here -->
+              </div>
+            </div>
+
+            <!-- Broadcast to All Button -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+              <button onclick="broadcastToAllPersonalContacts()" class="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-lg shadow-rose-900/20">
+                <i class="fa-solid fa-paper-plane"></i> Notify All Personal Contacts
+              </button>
+            </div>
+          </div>
+
+          <!-- Emergency Tools Utility Box -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 backdrop-blur shadow-xl">
+            <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-toolbox text-amber-400"></i> Emergency Rescue Tools
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <!-- Screen Flash / Strobe -->
+              <button onclick="toggleStrobe()" class="p-3 bg-slate-950/60 hover:bg-slate-800 border border-slate-800 rounded-2xl text-left transition flex flex-col justify-between group">
+                <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                  <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-slate-200">Visual Strobe</p>
+                  <p class="text-[10px] text-slate-400">Screen rescue beacon</p>
+                </div>
+              </button>
+
+              <!-- Whistle Sound -->
+              <button onclick="playWhistle()" class="p-3 bg-slate-950/60 hover:bg-slate-800 border border-slate-800 rounded-2xl text-left transition flex flex-col justify-between group">
+                <div class="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                  <i class="fa-solid fa-volume-high"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-slate-200">Rescue Whistle</p>
+                  <p class="text-[10px] text-slate-400">High-pitch sound</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- LIVE DISPATCH STATUS SIMULATOR -->
+      <div id="dispatchSimulator" class="hidden bg-gradient-to-r from-slate-900 via-rose-950/40 to-slate-900 border border-rose-500/40 rounded-3xl p-6 backdrop-blur shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span>
+            <h3 class="text-base font-bold text-white">Emergency Response Active (Incident #<span id="incidentId"></span>)</h3>
+          </div>
+          <span class="text-xs px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">DISPATCHING</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 bg-slate-950/70 border border-emerald-500/40 rounded-xl flex items-center gap-2 text-emerald-400">
+            <i class="fa-solid fa-circle-check"></i> 1. Location Captured
+          </div>
+          <div class="p-3 bg-slate-950/70 border border-emerald-500/40 rounded-xl flex items-center gap-2 text-emerald-400">
+            <i class="fa-solid fa-circle-check"></i> 2. SOS Payload Created
+          </div>
+          <div class="p-3 bg-slate-950/70 border border-amber-500/40 rounded-xl flex items-center gap-2 text-amber-400 animate-pulse">
+            <i class="fa-solid fa-satellite-dish"></i> 3. Relaying to Helplines
+          </div>
+          <div class="p-3 bg-slate-950/70 border border-slate-800 rounded-xl flex items-center gap-2 text-slate-400">
+            <i class="fa-solid fa-truck-medical"></i> 4. Response Team Alerted
+          </div>
+        </div>
+      </div>
+
+      <!-- DIRECTORY OF EMERGENCY HELPLINE NUMBERS -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-8 backdrop-blur shadow-2xl space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold tracking-wider uppercase text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
+              <i class="fa-solid fa-address-book mr-1"></i> Helplines
+            </span>
+            <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight mt-2">Verified Emergency Helplines</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Direct one-tap calling for national, disaster, and rescue organizations.</p>
+          </div>
+
+          <!-- Search Bar -->
+          <div class="relative w-full sm:w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="helplineSearch" onkeyup="filterHelplines()" placeholder="Search police, fire, flood, medical..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition" />
+          </div>
+        </div>
+
+        <!-- Helpline Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="helplineGrid">
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-rose-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center text-xl font-black">
+                112
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-rose-400 transition">National Emergency</h4>
+                <p class="text-xs text-slate-400">All-in-One: Police, Fire, Medical</p>
+              </div>
+            </div>
+            <a href="tel:112" class="p-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center text-lg font-black">
+                1078
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-amber-400 transition">NDRF Disaster Helpline</h4>
+                <p class="text-xs text-slate-400">Flood, Cyclone & Quake Rescue</p>
+              </div>
+            </div>
+            <a href="tel:1078" class="p-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-red-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-red-500/20 border border-red-500/30 text-red-400 flex items-center justify-center text-lg font-black">
+                108
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-red-400 transition">Ambulance & Trauma</h4>
+                <p class="text-xs text-slate-400">Emergency Medical Response</p>
+              </div>
+            </div>
+            <a href="tel:108" class="p-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-orange-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-orange-500/20 border border-orange-500/30 text-orange-400 flex items-center justify-center text-lg font-black">
+                101
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-orange-400 transition">Fire Brigade Services</h4>
+                <p class="text-xs text-slate-400">Fire & Hazard Rescue</p>
+              </div>
+            </div>
+            <a href="tel:101" class="p-2.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-blue-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-500/30 text-blue-400 flex items-center justify-center text-lg font-black">
+                100
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-blue-400 transition">Police Control Room</h4>
+                <p class="text-xs text-slate-400">Security & Law Enforcement</p>
+              </div>
+            </div>
+            <a href="tel:100" class="p-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+          <div class="helpline-card bg-slate-950/70 border border-slate-800 hover:border-purple-500/50 rounded-2xl p-4 flex items-center justify-between transition group">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-500/30 text-purple-400 flex items-center justify-center text-lg font-black">
+                1091
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-purple-400 transition">Women Helpline</h4>
+                <p class="text-xs text-slate-400">24x7 Safety & Distress Support</p>
+              </div>
+            </div>
+            <a href="tel:1091" class="p-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-phone"></i> Call
+            </a>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+
+    <!-- =======================================================================
+         MODULE 3: EMERGENCY SHELTER FINDER & RELIEF RADAR (File 3)
+         ======================================================================= -->
+    <div id="tab-shelters" class="tab-content-panel space-y-6">
+      
+      <!-- Quick Overview Stats Banner -->
+      <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Total Shelters</div>
+          <div class="text-2xl font-black text-white mt-1" id="statTotalShelters">7</div>
+          <div class="text-[11px] text-emerald-400 font-semibold">Active & Verified</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Khali Jagah (Free)</div>
+          <div class="text-2xl font-black text-emerald-400 mt-1" id="statAvailableSpaces">2,465</div>
+          <div class="text-[11px] text-slate-400">Available Spots</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Current Occupancy</div>
+          <div class="text-2xl font-black text-amber-400 mt-1" id="statOccupiedSpaces">2,655</div>
+          <div class="text-[11px] text-slate-400">People Sheltered</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Medical Staff</div>
+          <div class="text-2xl font-black text-sky-400 mt-1" id="statDoctorsOnDuty">19</div>
+          <div class="text-[11px] text-slate-400">Doctors on Duty</div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 col-span-2 sm:col-span-1">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Food Reserve</div>
+          <div class="text-2xl font-black text-purple-400 mt-1" id="statFoodReserve">17,870</div>
+          <div class="text-[11px] text-slate-400">Meal Packs Ready</div>
+        </div>
+      </section>
+
+      <!-- Location & Search Controls Bar -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="gpsLocationBtn" onclick="handleLiveGpsClick()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow">
+            <i class="fa-solid fa-location-crosshairs"></i> <span>Use Live GPS</span>
+          </button>
+          
+          <select id="cityPresetSelect" onchange="handleCitySelect(event)" class="bg-slate-950 text-white border border-slate-700 rounded-xl px-3 py-2 text-xs outline-none cursor-pointer">
+            <!-- Populated via JS -->
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="ttsAnnounceBtn" onclick="announceNearestShelter()" class="px-3 py-2 bg-sky-900/40 text-sky-400 border border-sky-500/30 hover:bg-sky-900/60 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-volume-high"></i> Speak Nearest Shelter
+          </button>
+
+          <select id="langSelect" onchange="state.language = this.value; showToast('Language updated: ' + this.value, 'info')" class="bg-slate-950 text-slate-300 border border-slate-700 rounded-xl px-2.5 py-2 text-xs outline-none">
+            <option value="hinglish" selected>🇮🇳 Hinglish</option>
+            <option value="en">🌐 English</option>
+            <option value="hi">🇮🇳 हिन्दी</option>
+          </select>
+        </div>
+
+      </div>
+
+      <!-- App Grid: Interactive Map + Shelter Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- LEFT: Interactive Map (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 h-[480px] flex flex-col relative overflow-hidden shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-200">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="userLocationStatus">📍 Kanpur - Motijheel</span>
+              </div>
+              <button onclick="recenterShelterMap()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700 font-semibold">
+                🎯 Center Me
+              </button>
+            </div>
+
+            <div id="shelterMap" class="flex-1 w-full rounded-2xl border border-slate-800"></div>
+
+            <!-- Legend -->
+            <div class="mt-3 flex items-center justify-around text-[11px] font-semibold text-slate-400">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> >30% Space</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> <30% Low</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Full</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Filters & Cards List (7 cols) -->
+        <div class="lg:col-span-7 space-y-4">
+          
+          <!-- Filter & Search Box -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="shelterSearchInput" oninput="handleShelterSearch(this.value)" placeholder="Search shelter by name, area, ID, landmark (e.g. Green Park, Motijheel)..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-4 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap" id="shelterFilterChips">
+                <button onclick="setShelterFilter('all', this)" class="filter-chip active px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-600 text-white">⚡ All</button>
+                <button onclick="setShelterFilter('available', this)" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">🟢 Space Free</button>
+                <button onclick="setShelterFilter('doctor', this)" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">🩺 Doctor On-Duty</button>
+                <button onclick="setShelterFilter('power', this)" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">⚡ Generator/Solar</button>
+                <button onclick="setShelterFilter('pet', this)" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white">🐾 Pet Friendly</button>
+              </div>
+
+              <!-- Sort -->
+              <select id="shelterSortSelect" onchange="state.activeSort = this.value; renderShelterCards();" class="bg-slate-950 text-slate-300 border border-slate-700 rounded-lg px-2.5 py-1 text-xs outline-none cursor-pointer">
+                <option value="nearest">📍 Nearest First</option>
+                <option value="available">🟢 Most Space (Khali)</option>
+                <option value="food">🥫 Best Food Stock</option>
+                <option value="capacity">👥 Largest Capacity</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Cards List -->
+          <div id="sheltersList" class="space-y-4 max-h-[600px] overflow-y-auto pr-1">
+            <!-- Populated via renderShelterCards() -->
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- =======================================================================
+         MODULE 4: HOSPITALS & EMERGENCY MEDICAL RESCUE HUB (File 1)
+         ======================================================================= -->
+    <div id="tab-hospitals" class="tab-content-panel space-y-6">
+      
+      <!-- Subtabs for Medical Hub -->
+      <div class="flex items-center justify-between bg-slate-900/90 p-2 rounded-2xl border border-slate-800 flex-wrap gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button onclick="switchHospitalSubtab('hosp-list', this)" class="hosp-subtab active px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white">
+            🏥 Trauma Centers & ICU Beds
+          </button>
+          <button onclick="switchHospitalSubtab('hosp-blood', this)" class="hosp-subtab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800">
+            🩸 Blood Banks & Oxygen
+          </button>
+          <button onclick="switchHospitalSubtab('hosp-cpr', this)" class="hosp-subtab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800">
+            ❤️ Audio CPR Metronome (110 BPM)
+          </button>
+          <button onclick="switchHospitalSubtab('hosp-trauma', this)" class="hosp-subtab px-3 py-1.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800">
+            🩹 Trauma & First Aid Protocols
+          </button>
+        </div>
+
+        <button onclick="openAmbulanceModal()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition shadow-lg shadow-red-900/30">
+          <i class="fa-solid fa-truck-medical"></i> Rapid Ambulance Dispatch
+        </button>
+      </div>
+
+      <!-- Subtab 1: Hospitals & ICU Beds -->
+      <div id="subtab-hosp-list" class="hosp-subview space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white uppercase tracking-wider">
+            🏥 Live Emergency Trauma Centers & Bed Availability
+          </h3>
+          <div class="flex items-center gap-2">
+            <button onclick="filterHospitals('all')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold">All</button>
+            <button onclick="filterHospitals('icu')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold">ICU Free</button>
+            <button onclick="filterHospitals('burn')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold">Burn Units</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="hospitals-container">
+          <!-- Injected via JavaScript -->
+        </div>
+      </div>
+
+      <!-- Subtab 2: Blood Banks & Oxygen -->
+      <div id="subtab-hosp-blood" class="hosp-subview hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white uppercase tracking-wider">
+            🩸 Emergency Blood Bank & Oxygen Reservoir Directory
+          </h3>
+          <span class="text-xs text-sky-400">Live Inventory Active</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="blood-container">
+          <!-- Injected via JavaScript -->
+        </div>
+      </div>
+
+      <!-- Subtab 3: CPR Assistant & 110 BPM Metronome -->
+      <div id="subtab-hosp-cpr" class="hosp-subview hidden space-y-6">
+        
+        <!-- Metronome Banner Box -->
+        <div class="bg-gradient-to-r from-indigo-950/80 via-slate-900 to-indigo-950/80 border border-indigo-500/40 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-2xl">
+          <div class="flex items-center gap-5">
+            <div id="cprHeart" class="cpr-visual-heart w-16 h-16 rounded-full bg-red-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-red-600/50">
+              <i class="fa-solid fa-heart-pulse"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-black text-white">Audio CPR Compression Metronome (110 BPM)</h3>
+              <p class="text-xs text-slate-300 mt-1">AHA / Red Cross standard rhythm. Push the chest down hard and fast to the beat of each click!</p>
+            </div>
+          </div>
+
+          <button id="cprBtn" onclick="toggleCPRMetronome()" class="px-6 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-red-600/30 whitespace-nowrap">
+            <i class="fa-solid fa-play"></i> Start 110 BPM Metronome
+          </button>
+        </div>
+
+        <!-- 3-Step CPR Guide -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900/80 border-l-4 border-red-500 border-t border-r border-b border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-extrabold text-red-400">STEP 1: CHECK SAFETY & RESPONSE</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">Ensure safe surroundings (no electrical wires/gas leaks). Tap shoulders firmly: "Are you okay?". Check breathing for under 10 seconds.</p>
+          </div>
+
+          <div class="bg-slate-900/80 border-l-4 border-amber-500 border-t border-r border-b border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-extrabold text-amber-400">STEP 2: HAND POSITIONING</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">Place heel of one hand in the center of the chest (lower half of breastbone). Interlock other hand. Keep elbows straight and shoulders locked.</p>
+          </div>
+
+          <div class="bg-slate-900/80 border-l-4 border-sky-500 border-t border-r border-b border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-extrabold text-sky-400">STEP 3: 30 COMPRESSIONS + 2 BREATHS</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">Push down hard at least 5 cm (2 inches). Allow full recoil. 30 compressions at 100-120 bpm rhythm, then 2 rescue breaths if trained.</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Subtab 4: Trauma Protocols -->
+      <div id="subtab-hosp-trauma" class="hosp-subview hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          
+          <div class="bg-slate-900/80 border-l-4 border-red-500 border-y border-r border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-bold text-red-400">🩸 SEVERE ARTERIAL BLEEDING</h4>
+            <ul class="text-xs text-slate-300 list-disc pl-4 space-y-1">
+              <li>Apply continuous direct pressure with sterile pad or cloth.</li>
+              <li>Do not remove initial pad if soaked; place additional layers over it.</li>
+              <li>If limb bleeding does not stop and life is at risk, apply tourniquet 5-7 cm above wound.</li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-900/80 border-l-4 border-amber-500 border-y border-r border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-bold text-amber-400">🦴 FRACTURE & SPINAL INJURY</h4>
+            <ul class="text-xs text-slate-300 list-disc pl-4 space-y-1">
+              <li><strong>DO NOT MOVE</strong> victim if neck or spinal injury is suspected.</li>
+              <li>Immobilize injured joint with rigid splint (cardboard, wood, folded jacket).</li>
+              <li>Monitor distal pulse and warmth past the fracture site.</li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-900/80 border-l-4 border-emerald-500 border-y border-r border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-bold text-emerald-400">🔥 THERMAL & CHEMICAL BURNS</h4>
+            <ul class="text-xs text-slate-300 list-disc pl-4 space-y-1">
+              <li>Cool the burn immediately under gentle running water for 15-20 mins.</li>
+              <li><strong>Never apply ice, butter, or toothpaste</strong> (causes severe tissue necrosis).</li>
+              <li>Cover loosely with a clean, dry, non-stick plastic wrap or dressing.</li>
+            </ul>
+          </div>
+
+          <div class="bg-slate-900/80 border-l-4 border-sky-500 border-y border-r border-slate-800 rounded-2xl p-5 space-y-2">
+            <h4 class="text-sm font-bold text-sky-400">⚡ SEVERE ELECTRIC SHOCK / LIGHTNING</h4>
+            <ul class="text-xs text-slate-300 list-disc pl-4 space-y-1">
+              <li>Turn off main power breaker before approaching victim.</li>
+              <li>Check breathing immediately; initiate CPR if pulse is absent.</li>
+              <li>Treat entrance and exit electrical burn wounds.</li>
+            </ul>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- =========================================================================
+       4. MODALS & POPUPS (Unified)
+       ========================================================================= -->
+
+  <!-- STROBE RESCUE OVERLAY -->
+  <div id="strobeOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-center p-6 text-slate-900 font-extrabold text-3xl">
+    <div class="bg-black/90 text-white p-8 rounded-3xl text-center shadow-2xl backdrop-blur-md border border-red-500/50 max-w-lg">
+      <div class="w-16 h-16 bg-red-600 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
+        <i class="fa-solid fa-triangle-exclamation text-3xl"></i>
+      </div>
+      <p class="text-2xl font-black mb-2 text-red-500">🚨 RESCUE BEACON ACTIVE</p>
+      <p class="text-xs font-medium text-slate-300 mb-6">High visibility strobe signal running for search & rescue teams.</p>
+      <button onclick="toggleStrobe()" class="px-8 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold shadow-lg text-sm transition">
+        Stop Strobe Signal
+      </button>
+    </div>
+  </div>
+
+  <!-- AMBULANCE DISPATCH MODAL -->
+  <div id="ambulanceModal" class="modal-backdrop">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-red-500 flex items-center gap-2">
+          <i class="fa-solid fa-truck-medical"></i> Emergency Ambulance Dispatch (108)
+        </h3>
+        <button onclick="closeAmbulanceModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+
+      <form onsubmit="dispatchAmbulance(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Triage Condition Level *</label>
+          <select id="amb-condition" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="CRITICAL: Severe Trauma / Bleeding">🔴 Level 1: Severe Trauma / Unconscious</option>
+            <option value="CRITICAL: Cardiac Arrest / Breathing Failure">🔴 Level 1: Cardiac Arrest / Breathing Failure</option>
+            <option value="SEVERE: Severe Burn / Fracture">🟠 Level 2: Severe Burn / Complex Fracture</option>
+            <option value="MODERATE: Stranded with Injury">🟡 Level 3: Non-Life Threatening Injury</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Pickup Landmark / Address *</label>
+          <input type="text" id="amb-location" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" placeholder="e.g. Near Green Park Gate 3, Kanpur" required />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Contact Phone Number *</label>
+          <input type="text" id="amb-phone" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" placeholder="+91-9876543210" required />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Injured Victims Count</label>
+          <input type="number" id="amb-victims" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" value="1" min="1" max="50" />
+        </div>
+
+        <button type="submit" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-red-900/30">
+          <i class="fa-solid fa-bullhorn mr-1"></i> Confirm & Dispatch Emergency Rescue
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SHELTER DETAILS MODAL (File 3) -->
+  <div id="shelterModal" class="modal-backdrop">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-6 shadow-2xl relative">
+      <div class="flex items-start justify-between border-b border-slate-800 pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modalShelterId" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 text-xs font-bold border border-sky-500/30">ID: SH-101</span>
+            <span id="modalCategoryBadge" class="text-xs text-slate-400">Mega Relief Hub</span>
+          </div>
+          <h2 id="modalShelterTitle" class="text-xl font-bold text-white mt-1">Central Community Relief Center</h2>
+          <p id="modalAddressText" class="text-xs text-slate-400 mt-0.5">📍 Block B, Shivaji Stadium, Connaught Place</p>
+        </div>
+        <button onclick="closeShelterModal()" class="text-slate-400 hover:text-white text-2xl">&times;</button>
+      </div>
+
+      <!-- Distance & Directions -->
+      <div class="bg-gradient-to-r from-sky-950/40 to-slate-950 border border-sky-500/30 rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap">
+        <div>
+          <h4 id="modalDistanceAway" class="text-sm font-bold text-white">📍 1.2 km away from your location</h4>
+          <p id="modalEtaText" class="text-xs text-slate-400">⏱️ ~4 min drive | ~14 min walk</p>
+        </div>
+        <a id="modalDirectionsBtn" href="#" target="_blank" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-2">
+          🧭 1-Click Directions
+        </a>
+      </div>
+
+      <!-- Dynamic Capacity Stats -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-center">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Total Capacity</div>
+          <div id="modalTotalCapacity" class="text-lg font-black text-sky-400 mt-0.5">600</div>
+        </div>
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-center">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Occupied</div>
+          <div id="modalCurrentOccupancy" class="text-lg font-black text-amber-400 mt-0.5">235</div>
+        </div>
+        <div class="p-3 bg-slate-950 border border-emerald-500/30 bg-emerald-950/20 rounded-xl text-center">
+          <div class="text-[11px] text-emerald-400 uppercase font-semibold">Khali Jagah (Free)</div>
+          <div id="modalAvailableSpace" class="text-lg font-black text-emerald-400 mt-0.5">365</div>
+        </div>
+      </div>
+
+      <!-- Resources Detail Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
+          <div class="font-bold text-white flex items-center justify-between">
+            <span>🥫 Food Supply</span>
+            <span id="modalFoodPercent" class="text-emerald-400 font-bold">88% Stocked</span>
+          </div>
+          <p id="modalFoodDays" class="text-slate-400">⏳ 5 Din ka khana (1,450 packs)</p>
+        </div>
+
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
+          <div class="font-bold text-white flex items-center justify-between">
+            <span>💧 Water Supply</span>
+            <span id="modalWaterPercent" class="text-emerald-400 font-bold">92% Stocked</span>
+          </div>
+          <p id="modalWaterDays" class="text-slate-400">⏳ 6 Din ka paani (4,200 Litres)</p>
+        </div>
+
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
+          <div class="font-bold text-white flex items-center justify-between">
+            <span>💊 Medical Station</span>
+            <span id="modalDoctorStatus" class="text-sky-400 font-bold">2 Doctors On-Duty</span>
+          </div>
+          <p id="modalMedicalDesc" class="text-slate-400">Dr. Alok Verma, Dr. Sunita Rao</p>
+        </div>
+
+        <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
+          <div class="font-bold text-white flex items-center justify-between">
+            <span>⚡ Power Backup</span>
+            <span id="modalPowerStatus" class="text-emerald-400 font-bold">Functional</span>
+          </div>
+          <p id="modalPowerDesc" class="text-slate-400">Solar Hybrid + 50kVA Generator</p>
+        </div>
+      </div>
+
+      <!-- Emergency Officer Contact -->
+      <div class="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h5 id="modalOfficerName" class="text-sm font-bold text-white">Rajesh Kumar Sharma</h5>
+          <p id="modalOfficerDesignation" class="text-xs text-slate-400">NDRF Relief Commander</p>
+          <p id="modalOfficerPhone" class="text-xs text-sky-400 font-mono font-bold mt-1">📞 +91 98112 34567</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="modalCallBtn" href="tel:+919811234567" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold">
+            📞 Call Officer
+          </a>
+          <a id="modalWhatsAppBtn" href="#" target="_blank" class="px-3 py-2 bg-green-600 hover:bg-green-500 text-white rounded-xl text-xs font-bold">
+            💬 WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <!-- Simulation Buttons -->
+      <div class="p-3 bg-slate-950 border border-dashed border-slate-800 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
+        <span class="text-slate-400">🧪 Live Space Simulation:</span>
+        <div class="flex items-center gap-2">
+          <button onclick="simulateOccupancyChange(10)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold">+10 Log Aaye</button>
+          <button onclick="simulateOccupancyChange(-10)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold">-10 Shift Huye</button>
+          <button onclick="resetSimulation()" class="px-2.5 py-1 bg-red-950 text-red-400 hover:bg-red-900 rounded-lg font-semibold">Reset</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button onclick="openPassModal(state.selectedShelter ? state.selectedShelter.id : null)" class="px-5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-xl shadow">
+          🎫 Generate Digital Entry Pass (QR)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR PASS MODAL -->
+  <div id="passModal" class="modal-backdrop">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white">🎫 Digital Shelter Admission Pass</h3>
+        <button onclick="closePassModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <div class="bg-white text-slate-900 p-5 rounded-2xl space-y-3 text-center shadow">
+        <div class="border-b border-slate-200 pb-2">
+          <h4 id="passShelterName" class="text-sm font-black">Green Park Stadium Camp</h4>
+          <p id="passShelterAddress" class="text-[10px] text-slate-500">Civil Lines, Kanpur</p>
+          <span id="passBadgeCode" class="inline-block mt-1 px-2 py-0.5 rounded bg-sky-100 text-sky-700 font-mono font-bold text-xs">PASS-4821</span>
+        </div>
+
+        <div id="qrcodeContainer" class="flex items-center justify-center py-2"></div>
+
+        <div class="text-[11px] text-slate-600 grid grid-cols-2 gap-1 text-left bg-slate-50 p-2 rounded-lg border border-slate-200">
+          <div><strong class="text-slate-800">Status:</strong> Confirmed</div>
+          <div><strong class="text-slate-800">Aid:</strong> Free Food & Bed</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="window.print()" class="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl">
+          🖨️ Print
+        </button>
+        <button onclick="closePassModal()" class="flex-1 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-xl">
+          ✅ Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD EMERGENCY CONTACT MODAL -->
+  <div id="contactModal" class="modal-backdrop">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-user-plus text-rose-500"></i> Add Emergency Contact
+        </h3>
+        <button onclick="closeAddContactModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+
+      <form onsubmit="saveEmergencyContact(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Name</label>
+          <input type="text" id="modalContactName" required placeholder="e.g. Papa, Dr. Sharma, Amit" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Phone Number</label>
+          <input type="tel" id="modalContactPhone" required placeholder="e.g. +919876543210" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Role / Relationship</label>
+          <input type="text" id="modalContactRelation" placeholder="e.g. Father, Neighbor, Doctor" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeAddContactModal()" class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL (Login / Register / Admin Login Demo) -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-user-shield text-sky-400"></i> <span id="authModalTitle">User Login</span>
+        </h3>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+
+      <form onsubmit="handleAuthSubmit(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Email / Username</label>
+          <input type="text" id="authEmail" required placeholder="user@disasterhub.org" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+          <input type="password" id="authPassword" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+          <button type="button" onclick="switchAuthMode('register')" class="text-sky-400 hover:underline">Create Account</button>
+          <button type="button" onclick="switchAuthMode('admin')" class="text-amber-400 hover:underline">Admin Portal</button>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition shadow">
+          Proceed to Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 border border-slate-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs max-w-sm">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+    <span id="toastMessage">Notification message</span>
+  </div>
+
+  <!-- =========================================================================
+       5. MASTER JAVASCRIPT ENGINE (All 4 modules integrated)
+       ========================================================================= -->
+  <script>
+    // ==========================================
+    // 1. DATA REPOSITORIES (Shelters, Hospitals, Blood Banks)
+    // ==========================================
+    const INITIAL_SHELTERS = [
+      {
+        id: "KN-201",
+        name: "Green Park Stadium Disaster Relief Complex",
+        category: "Mega Disaster Relief Hub",
+        city: "Kanpur",
+        lat: 26.4745,
+        lng: 80.3498,
+        address: "Civil Lines, Near Ganga Barrage Road, Kanpur - 208001",
+        landmark: "Gate No. 3, Near VIP Pavilion",
+        capacity: 1500,
+        occupied: 520,
+        foodSupply: { percentage: 94, daysRemaining: 7, mealPacks: 4800, description: "Mega Kitchen 3x Hot Meals" },
+        waterSupply: { percentage: 96, daysRemaining: 8, litres: 18000, description: "20,000L Overhead Tank + RO" },
+        medicalFacility: { doctorsCount: 4, doctorNames: "Dr. Sandeep Dixit, Dr. Renu Sachan", ambulanceStandby: 3 },
+        powerBackup: { status: "Active 24/7", type: "100kVA Solar Hybrid + Generator", generator: true, solarPanels: true },
+        emergencyContact: { officerName: "Shailendra Verma (IAS)", designation: "ADM Relief Lead", phone: "+91 94150 12345", whatsapp: "919415012345" },
+        amenities: ["Wheelchair Accessible", "Child Safe Zone", "Women Safe Ward", "Pet Shelter"],
+        petFriendly: true
+      },
+      {
+        id: "KN-202",
+        name: "GSVM Medical College & Hospital Relief Center",
+        category: "Hospital Relief Ward",
+        city: "Kanpur",
+        lat: 26.4810,
+        lng: 80.3175,
+        address: "Swaroop Nagar, Near Medical College Ground, Kanpur - 208002",
+        landmark: "Opposite Hallet Emergency Gate",
+        capacity: 750,
+        occupied: 610,
+        foodSupply: { percentage: 82, daysRemaining: 4, mealPacks: 2100, description: "Hospital Nutrition + Formula" },
+        waterSupply: { percentage: 89, daysRemaining: 5, litres: 6500, description: "Sterile Filtered Water" },
+        medicalFacility: { doctorsCount: 6, doctorNames: "Dr. Anupama Mishra (CMS), Dr. Alok Tripathi", ambulanceStandby: 4 },
+        powerBackup: { status: "24/7 Uninterrupted", type: "80kVA Auto Generator", generator: true, solarPanels: true },
+        emergencyContact: { officerName: "Dr. Anupama Mishra", designation: "Chief Medical Superintendent", phone: "+91 94500 67890", whatsapp: "919450067890" },
+        amenities: ["Oxygen Beds", "Wheelchair Access", "24x7 Pharmacy"],
+        petFriendly: false
+      },
+      {
+        id: "KN-203",
+        name: "Motijheel Multi-Purpose Community Relief Hall",
+        category: "Community Center",
+        city: "Kanpur",
+        lat: 26.4712,
+        lng: 80.3204,
+        address: "Motijheel Park Complex, Harsh Nagar, Kanpur - 208002",
+        landmark: "Near Kanpur Municipal Corporation (Nagar Nigam)",
+        capacity: 600,
+        occupied: 235,
+        foodSupply: { percentage: 88, daysRemaining: 5, mealPacks: 1450, description: "Dry Ration, Khichdi & Puri" },
+        waterSupply: { percentage: 92, daysRemaining: 6, litres: 4200, description: "RO Purified Water Tanks" },
+        medicalFacility: { doctorsCount: 2, doctorNames: "Dr. Alok Verma, Dr. Sunita Rao", ambulanceStandby: 1 },
+        powerBackup: { status: "Functional", type: "50kVA Generator + Solar", generator: true, solarPanels: true },
+        emergencyContact: { officerName: "Rajesh Kumar Sharma", designation: "Zonal Relief Coordinator", phone: "+91 98112 34567", whatsapp: "919811234567" },
+        amenities: ["Wheelchair Accessible", "Child Safe Zone", "Charging Points"],
+        petFriendly: true
+      },
+      {
+        id: "KN-204",
+        name: "IIT Kanpur Outreach Auditorium Camp",
+        category: "University Mega Shelter",
+        city: "Kanpur",
+        lat: 26.5123,
+        lng: 80.2329,
+        address: "Kalyanpur, GT Road, Near Main Gate, Kanpur - 208016",
+        landmark: "IIT Kanpur Campus Auditorium",
+        capacity: 900,
+        occupied: 280,
+        foodSupply: { percentage: 96, daysRemaining: 9, mealPacks: 3600, description: "Mess 3-Time Nutrition Supply" },
+        waterSupply: { percentage: 98, daysRemaining: 10, litres: 12000, description: "Deep Borewell UV RO Plants" },
+        medicalFacility: { doctorsCount: 3, doctorNames: "Dr. Arvind Trivedi, Dr. Priya Dwivedi", ambulanceStandby: 2 },
+        powerBackup: { status: "Active Microgrid", type: "Campus Solar Microgrid + 125kVA DG", generator: true, solarPanels: true },
+        emergencyContact: { officerName: "Prof. Arvind Trivedi", designation: "Disaster Lead", phone: "+91 98390 11223", whatsapp: "919839011223" },
+        amenities: ["High-speed WiFi", "Wheelchair Accessible", "Pet Shelter"],
+        petFriendly: true
+      },
+      {
+        id: "KN-205",
+        name: "Kanpur Central Railway Evacuation Camp",
+        category: "Transit Evacuation Hub",
+        city: "Kanpur",
+        lat: 26.4542,
+        lng: 80.3510,
+        address: "Cantt Side Gate 1, Kanpur Central - 208004",
+        landmark: "Next to DRM Office",
+        capacity: 1100,
+        occupied: 410,
+        foodSupply: { percentage: 90, daysRemaining: 6, mealPacks: 3400, description: "IRCTC Kitchen Packaged Food" },
+        waterSupply: { percentage: 95, daysRemaining: 7, litres: 9500, description: "Railway Rail-Neer System" },
+        medicalFacility: { doctorsCount: 3, doctorNames: "Dr. R.K. Saxena, Dr. Neha Agarwal", ambulanceStandby: 2 },
+        powerBackup: { status: "Active 24/7", type: "100kVA DG Set", generator: true, solarPanels: false },
+        emergencyContact: { officerName: "R. K. Saxena", designation: "Railway Commander", phone: "+91 97948 23456", whatsapp: "919794823456" },
+        amenities: ["Transit Express Links", "Drinking Water Points", "Wheelchair Assistance"],
+        petFriendly: false
+      }
+    ];
+
+    const CITY_PRESETS = [
+      { name: "📍 Kanpur - Motijheel & Harsh Nagar", lat: 26.4712, lng: 80.3204, city: "Kanpur" },
+      { name: "📍 Kanpur - Civil Lines & Green Park", lat: 26.4745, lng: 80.3498, city: "Kanpur" },
+      { name: "📍 Kanpur - Swaroop Nagar & Medical", lat: 26.4810, lng: 80.3175, city: "Kanpur" },
+      { name: "📍 Kanpur - Kalyanpur & IIT Kanpur", lat: 26.5123, lng: 80.2329, city: "Kanpur" },
+      { name: "📍 Kanpur - Central Station & Cantt", lat: 26.4542, lng: 80.3510, city: "Kanpur" },
+      { name: "📍 New Delhi - Connaught Place", lat: 28.6304, lng: 77.2177, city: "Delhi" },
+      { name: "📍 Lucknow - Hazratganj / Charbagh", lat: 26.8467, lng: 80.9462, city: "Lucknow" }
+    ];
+
+    const HOSPITALS_LIST = [
+      {
+        id: 'hosp-1',
+        name: 'GSVM Central Government Trauma Center',
+        city: 'Swaroop Nagar, Kanpur',
+        status: 'open',
+        statusText: 'Level 1 Trauma - Active',
+        icuBeds: '18 Available',
+        totalBeds: 450,
+        oxygenStock: '94% (High Supply)',
+        burnUnit: true,
+        bloodTypes: 'A+, B+, O+, AB+, O-',
+        helipad: true,
+        phone: '+91-512-253-5444',
+        distanceKm: '2.4 km'
+      },
+      {
+        id: 'hosp-2',
+        name: 'Regency Super Speciality Emergency Hospital',
+        city: 'Sarvodaya Nagar, Kanpur',
+        status: 'open',
+        statusText: 'Trauma Unit Ready',
+        icuBeds: '12 Available',
+        totalBeds: 320,
+        oxygenStock: '88% (Normal)',
+        burnUnit: true,
+        bloodTypes: 'O+, B+, A+',
+        helipad: false,
+        phone: '+91-512-224-2200',
+        distanceKm: '4.8 km'
+      },
+      {
+        id: 'hosp-3',
+        name: 'Apollo Spectra Emergency & Critical Care',
+        city: 'Civil Lines, Kanpur',
+        status: 'busy',
+        statusText: 'High Occupancy (85%)',
+        icuBeds: '4 Available',
+        totalBeds: 200,
+        oxygenStock: '91% (High)',
+        burnUnit: true,
+        bloodTypes: 'All Blood Groups In Stock',
+        helipad: true,
+        phone: '+91-512-230-7700',
+        distanceKm: '3.1 km'
+      },
+      {
+        id: 'hosp-4',
+        name: 'Kanpur Red Cross Emergency Field Hospital',
+        city: 'Ganga Barrage Relief Zone',
+        status: 'open',
+        statusText: 'Rapid Triage Open',
+        icuBeds: '8 Field ICU Beds',
+        totalBeds: 180,
+        oxygenStock: '100% (Mobile Cylinders)',
+        burnUnit: false,
+        bloodTypes: 'O+, O-, B+',
+        helipad: true,
+        phone: '+91-512-237-1644',
+        distanceKm: '1.9 km'
+      }
+    ];
+
+    const BLOOD_BANKS = [
+      { name: 'Red Cross Central Blood Bank', units: '420 Units (O+, A+, B+, AB+)', rare: 'O- Negative Ready (18 Units)', phone: '+91-512-237-1644' },
+      { name: 'GSVM Medical College Blood Depot', units: '310 Units & Platelets', rare: 'AB- Negative Ready (12 Units)', phone: '+91-512-253-5444' },
+      { name: 'Rotary Emergency Plasma Bank', units: '380 Units Packed RBCs', rare: 'O+ & O- Emergency Stock Ready', phone: '+91-512-224-2200' }
+    ];
+
+    // ==========================================
+    // 2. APPLICATION GLOBAL STATE
+    // ==========================================
+    const state = {
+      userLocation: { lat: 26.4712, lng: 80.3204, name: "Kanpur - Motijheel" },
+      shelters: JSON.parse(JSON.stringify(INITIAL_SHELTERS)),
+      activeFilter: "all",
+      activeSort: "nearest",
+      searchQuery: "",
+      selectedShelter: null,
+      language: "hinglish"
+    };
+
+    let shelterMapInstance = null;
+    let shelterMarkers = {};
+    let sosMapInstance = null;
+    let sosMarker = null;
+
+    let currentEmergencyType = "Trapped / Rescue Needed";
+    let isSirenPlaying = false;
+    let audioCtx = null;
+    let sirenOsc = null;
+    let sirenInterval = null;
+
+    let isMetronomePlaying = false;
+    let metronomeTimer = null;
+    let isStrobeActive = false;
+
+    // ==========================================
+    // 3. INITIALIZATION & TAB SWITCHING
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+      populateCityPresets();
+      updateAllShelterDistances();
+      initShelterMap();
+      renderShelterCards();
+      updateOverviewStats();
+      renderHospitals(HOSPITALS_LIST);
+      renderBloodBanks();
+      loadPersonalContacts();
+    });
+
+    function switchMainTab(tabId) {
+      document.querySelectorAll('.tab-content-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add('active');
+
+      const btnMap = {
+        'tab-home': 'nav-tab-home',
+        'tab-sos': 'nav-tab-sos',
+        'tab-shelters': 'nav-tab-shelters',
+        'tab-hospitals': 'nav-tab-hospitals'
+      };
+      if (btnMap[tabId]) document.getElementById(btnMap[tabId]).classList.add('active');
+
+      // Refresh maps if needed
+      setTimeout(() => {
+        if (tabId === 'tab-shelters' && shelterMapInstance) shelterMapInstance.invalidateSize();
+        if (tabId === 'tab-sos' && sosMapInstance) sosMapInstance.invalidateSize();
+      }, 150);
+    }
+
+    function switchHospitalSubtab(subId, btn) {
+      document.querySelectorAll('.hosp-subview').forEach(v => v.classList.add('hidden'));
+      document.querySelectorAll('.hosp-subtab').forEach(b => {
+        b.classList.remove('bg-sky-600', 'text-white', 'active');
+        b.classList.add('text-slate-300');
+      });
+
+      const target = document.getElementById(`subtab-${subId}`);
+      if (target) target.classList.remove('hidden');
+
+      if (btn) {
+        btn.classList.add('bg-sky-600', 'text-white', 'active');
+        btn.classList.remove('text-slate-300');
+      }
+    }
+
+    // ==========================================
+    // 4. DISTANCE & MATH (Haversine Formula)
+    // ==========================================
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * (Math.PI / 180);
+      const dLon = (lon2 - lon1) * (Math.PI / 180);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c * 10) / 10;
+    }
+
+    function updateAllShelterDistances() {
+      state.shelters.forEach(s => {
+        s.distanceKm = calculateDistance(state.userLocation.lat, state.userLocation.lng, s.lat, s.lng);
+        s.walkMinutes = Math.max(1, Math.round((s.distanceKm / 4.8) * 60));
+        s.driveMinutes = Math.max(1, Math.round((s.distanceKm / 22) * 60));
+      });
+    }
+
+    function getShelterSpaceMetrics(shelter) {
+      const available = Math.max(0, shelter.capacity - shelter.occupied);
+      const percentOccupied = Math.min(100, Math.round((shelter.occupied / shelter.capacity) * 100));
+      let status = "green";
+      let badgeClass = "text-emerald-400 bg-emerald-950/50 border-emerald-500/30";
+      
+      if (available === 0) {
+        status = "red";
+        badgeClass = "text-red-400 bg-red-950/50 border-red-500/30";
+      } else if (available <= (shelter.capacity * 0.3)) {
+        status = "yellow";
+        badgeClass = "text-amber-400 bg-amber-950/50 border-amber-500/30";
+      }
+      return { available, percentOccupied, status, badgeClass };
+    }
+
+    // ==========================================
+    // 5. SHELTER RADAR & LEAFLET MAP
+    // ==========================================
+    function initShelterMap() {
+      if (shelterMapInstance) return;
+      shelterMapInstance = L.map('shelterMap', { zoomControl: false }).setView([state.userLocation.lat, state.userLocation.lng], 13);
+      L.control.zoom({ position: 'bottomright' }).addTo(shelterMapInstance);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; CARTO, &copy; OpenStreetMap',
+        maxZoom: 19
+      }).addTo(shelterMapInstance);
+
+      renderShelterMarkers();
+    }
+
+    function renderShelterMarkers() {
+      Object.values(shelterMarkers).forEach(m => shelterMapInstance.removeLayer(m));
+      shelterMarkers = {};
+
+      state.shelters.forEach(shelter => {
+        const metrics = getShelterSpaceMetrics(shelter);
+        const iconHtml = `
+          <div class="marker-bubble ${metrics.status}">
+            <span>🏠</span>
+            <span>${metrics.available} Free</span>
+          </div>
+        `;
+        const customIcon = L.divIcon({ html: iconHtml, className: 'shelter-pin', iconSize: [80, 28], iconAnchor: [40, 14] });
+
+        const marker = L.marker([shelter.lat, shelter.lng], { icon: customIcon })
+          .addTo(shelterMapInstance)
+          .on('click', () => openShelterModal(shelter.id));
+
+        marker.bindTooltip(`<b>${shelter.name}</b><br>${shelter.distanceKm} km away • ${metrics.available} Free`, { direction: 'top' });
+        shelterMarkers[shelter.id] = marker;
+      });
+    }
+
+    function recenterShelterMap() {
+      if (shelterMapInstance) {
+        shelterMapInstance.flyTo([state.userLocation.lat, state.userLocation.lng], 13);
+        showToast("📍 Map centered to your position");
+      }
+    }
+
+    function renderShelterCards() {
+      let list = [...state.shelters];
+
+      if (state.searchQuery.trim()) {
+        const q = state.searchQuery.toLowerCase().trim();
+        list = list.filter(s => s.name.toLowerCase().includes(q) || s.address.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
+      }
+
+      if (state.activeFilter === "available") list = list.filter(s => (s.capacity - s.occupied) > 0);
+      else if (state.activeFilter === "doctor") list = list.filter(s => s.medicalFacility.doctorsCount > 0);
+      else if (state.activeFilter === "power") list = list.filter(s => s.powerBackup.generator || s.powerBackup.solarPanels);
+      else if (state.activeFilter === "pet") list = list.filter(s => s.petFriendly);
+
+      if (state.activeSort === "nearest") list.sort((a, b) => a.distanceKm - b.distanceKm);
+      else if (state.activeSort === "available") list.sort((a, b) => (b.capacity - b.occupied) - (a.capacity - a.occupied));
+      else if (state.activeSort === "food") list.sort((a, b) => b.foodSupply.percentage - a.foodSupply.percentage);
+      else if (state.activeSort === "capacity") list.sort((a, b) => b.capacity - a.capacity);
+
+      const container = document.getElementById('sheltersList');
+      if (!container) return;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-400 bg-slate-900 border border-slate-800 rounded-2xl">No shelters found matching current search.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(s => {
+        const m = getShelterSpaceMetrics(s);
+        const gmapUrl = `https://www.google.com/maps/dir/?api=1&origin=${state.userLocation.lat},${state.userLocation.lng}&destination=${s.lat},${s.lng}`;
+
+        return `
+          <div class="bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 rounded-2xl p-5 space-y-3 transition shadow-lg">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono font-bold text-[10px] border border-sky-500/30">${s.id}</span>
+                  <span class="text-xs text-slate-400">${s.category}</span>
+                </div>
+                <h4 class="text-base font-bold text-white mt-1">${s.name}</h4>
+                <p class="text-xs text-slate-400">📍 ${s.address}</p>
+              </div>
+              <div class="px-3 py-1 bg-sky-600/20 text-sky-400 border border-sky-500/30 rounded-full font-bold text-xs whitespace-nowrap">
+                📍 ${s.distanceKm} km
+              </div>
+            </div>
+
+            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span>Total: <strong class="text-white">${s.capacity}</strong> | Occupied: <strong class="text-white">${s.occupied}</strong></span>
+                <span class="px-2 py-0.5 rounded border font-bold text-[11px] ${m.badgeClass}">🟢 ${m.available} Khali Jagah (Free)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400" style="width:${m.percentOccupied}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-400">
+              <div class="p-1.5 bg-slate-950/60 rounded border border-slate-800">🥫 Food: <strong class="text-white">${s.foodSupply.percentage}%</strong></div>
+              <div class="p-1.5 bg-slate-950/60 rounded border border-slate-800">💧 Water: <strong class="text-white">${s.waterSupply.percentage}%</strong></div>
+              <div class="p-1.5 bg-slate-950/60 rounded border border-slate-800">🩺 Doctors: <strong class="text-white">${s.medicalFacility.doctorsCount}</strong></div>
+              <div class="p-1.5 bg-slate-950/60 rounded border border-slate-800">⚡ Power: <strong class="text-white">Active</strong></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800 flex-wrap">
+              <div class="flex items-center gap-2">
+                <button onclick="openShelterModal('${s.id}')" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition">
+                  Details & Capacity
+                </button>
+                <a href="${gmapUrl}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition">
+                  🧭 Directions
+                </a>
+              </div>
+              <button onclick="openPassModal('${s.id}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold border border-slate-700">
+                🎫 QR Pass
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateOverviewStats() {
+      const totalCap = state.shelters.reduce((acc, s) => acc + s.capacity, 0);
+      const totalOcc = state.shelters.reduce((acc, s) => acc + s.occupied, 0);
+      const totalAvail = Math.max(0, totalCap - totalOcc);
+      const totalDocs = state.shelters.reduce((acc, s) => acc + s.medicalFacility.doctorsCount, 0);
+      const totalMeals = state.shelters.reduce((acc, s) => acc + s.foodSupply.mealPacks, 0);
+
+      document.getElementById('statTotalShelters').innerText = state.shelters.length;
+      document.getElementById('statAvailableSpaces').innerText = totalAvail.toLocaleString();
+      document.getElementById('statOccupiedSpaces').innerText = totalOcc.toLocaleString();
+      document.getElementById('statDoctorsOnDuty').innerText = totalDocs;
+      document.getElementById('statFoodReserve').innerText = totalMeals.toLocaleString();
+    }
+
+    function handleShelterSearch(val) {
+      state.searchQuery = val;
+      renderShelterCards();
+    }
+
+    function setShelterFilter(filter, btn) {
+      state.activeFilter = filter;
+      document.querySelectorAll('#shelterFilterChips .filter-chip').forEach(b => {
+        b.classList.remove('bg-sky-600', 'text-white');
+        b.classList.add('bg-slate-800', 'text-slate-300');
+      });
+      if (btn) {
+        btn.classList.add('bg-sky-600', 'text-white');
+        btn.classList.remove('bg-slate-800', 'text-slate-300');
+      }
+      renderShelterCards();
+    }
+
+    function populateCityPresets() {
+      const sel = document.getElementById('cityPresetSelect');
+      if (!sel) return;
+      sel.innerHTML = CITY_PRESETS.map((c, i) => `<option value="${i}">${c.name}</option>`).join('');
+    }
+
+    function handleCitySelect(e) {
+      const idx = parseInt(e.target.value);
+      const c = CITY_PRESETS[idx];
+      if (!c) return;
+
+      state.userLocation.lat = c.lat;
+      state.userLocation.lng = c.lng;
+      state.userLocation.name = c.name;
+      document.getElementById('userLocationStatus').innerText = c.name;
+
+      updateAllShelterDistances();
+      renderShelterMarkers();
+      renderShelterCards();
+      if (shelterMapInstance) shelterMapInstance.flyTo([c.lat, c.lng], 13);
+      showToast(`📍 Location updated: ${c.name}`, 'success');
+    }
+
+    function handleLiveGpsClick() {
+      if (!navigator.geolocation) {
+        showToast("GPS not supported on this browser.", "warning");
+        return;
+      }
+      showToast("🛰️ Locating satellite GPS...", "info");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userLocation.lat = pos.coords.latitude;
+          state.userLocation.lng = pos.coords.longitude;
+          state.userLocation.name = "Live GPS Location";
+          document.getElementById('userLocationStatus').innerText = `📍 Live GPS (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`;
+          updateAllShelterDistances();
+          renderShelterMarkers();
+          renderShelterCards();
+          if (shelterMapInstance) shelterMapInstance.flyTo([pos.coords.latitude, pos.coords.longitude], 14);
+          showToast("✅ Live GPS Locked successfully!", "success");
+        },
+        () => showToast("GPS permission denied. Using fallback location.", "warning"),
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+
+    function announceNearestShelter() {
+      if (!('speechSynthesis' in window)) {
+        showToast("Speech synthesis not supported.", "warning");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const sorted = [...state.shelters].sort((a, b) => a.distanceKm - b.distanceKm);
+      const nearest = sorted[0];
+      const m = getShelterSpaceMetrics(nearest);
+
+      let msg = `Aapke sabse paas ka emergency relief camp hai ${nearest.name}. Yeh ${nearest.distanceKm} kilometer door hai. Yahan ${m.available} logo ki jagah khali hai.`;
+      if (state.language === "en") msg = `Nearest emergency relief camp is ${nearest.name}, ${nearest.distanceKm} kilometers away with ${m.available} available spaces.`;
+      
+      const utter = new SpeechSynthesisUtterance(msg);
+      window.speechSynthesis.speak(utter);
+      showToast(`🔊 Speaking details for ${nearest.name}...`);
+    }
+
+    // ==========================================
+    // 6. SHELTER DETAILS MODAL & PASS GENERATOR
+    // ==========================================
+    function openShelterModal(shelterId) {
+      const s = state.shelters.find(item => item.id === shelterId);
+      if (!s) return;
+
+      state.selectedShelter = s;
+      const m = getShelterSpaceMetrics(s);
+      const gmapUrl = `https://www.google.com/maps/dir/?api=1&origin=${state.userLocation.lat},${state.userLocation.lng}&destination=${s.lat},${s.lng}`;
+
+      document.getElementById('modalShelterId').innerText = `ID: ${s.id}`;
+      document.getElementById('modalCategoryBadge').innerText = s.category;
+      document.getElementById('modalShelterTitle').innerText = s.name;
+      document.getElementById('modalAddressText').innerText = `📍 ${s.address}`;
+      document.getElementById('modalDistanceAway').innerText = `📍 ${s.distanceKm} km away from your location`;
+      document.getElementById('modalEtaText').innerText = `⏱️ ~${s.driveMinutes} min drive | ~${s.walkMinutes} min walk | Landmark: ${s.landmark}`;
+      document.getElementById('modalDirectionsBtn').href = gmapUrl;
+
+      document.getElementById('modalTotalCapacity').innerText = s.capacity;
+      document.getElementById('modalCurrentOccupancy').innerText = s.occupied;
+      document.getElementById('modalAvailableSpace').innerText = m.available;
+
+      document.getElementById('modalFoodPercent').innerText = `${s.foodSupply.percentage}% Stocked`;
+      document.getElementById('modalFoodDays').innerText = `⏳ ${s.foodSupply.daysRemaining} Din ka khana (${s.foodSupply.mealPacks} packs)`;
+      document.getElementById('modalWaterPercent').innerText = `${s.waterSupply.percentage}% Stocked`;
+      document.getElementById('modalWaterDays').innerText = `⏳ ${s.waterSupply.daysRemaining} Din ka paani (${s.waterSupply.litres} Litres)`;
+
+      document.getElementById('modalDoctorStatus').innerText = `${s.medicalFacility.doctorsCount} Doctors On-Duty`;
+      document.getElementById('modalMedicalDesc').innerText = s.medicalFacility.doctorNames;
+
+      document.getElementById('modalPowerStatus').innerText = s.powerBackup.status;
+      document.getElementById('modalPowerDesc').innerText = s.powerBackup.type;
+
+      document.getElementById('modalOfficerName').innerText = s.emergencyContact.officerName;
+      document.getElementById('modalOfficerDesignation').innerText = s.emergencyContact.designation;
+      document.getElementById('modalOfficerPhone').innerText = `📞 ${s.emergencyContact.phone}`;
+      document.getElementById('modalCallBtn').href = `tel:${s.emergencyContact.phone.replace(/[^0-9+]/g, '')}`;
+      document.getElementById('modalWhatsAppBtn').href = `https://wa.me/${s.emergencyContact.whatsapp}?text=Inquiring%20about%20emergency%20bed%20at%20${encodeURIComponent(s.name)}`;
+
+      document.getElementById('shelterModal').classList.add('open');
+    }
+
+    function closeShelterModal() {
+      document.getElementById('shelterModal').classList.remove('open');
+    }
+
+    function simulateOccupancyChange(delta) {
+      if (!state.selectedShelter) return;
+      const s = state.selectedShelter;
+      s.occupied = Math.max(0, Math.min(s.capacity, s.occupied + delta));
+      openShelterModal(s.id);
+      renderShelterCards();
+      renderShelterMarkers();
+      updateOverviewStats();
+      showToast(`🔄 Shelter capacity updated: ${s.occupied}/${s.capacity} occupied.`);
+    }
+
+    function resetSimulation() {
+      if (!state.selectedShelter) return;
+      const orig = INITIAL_SHELTERS.find(item => item.id === state.selectedShelter.id);
+      if (orig) {
+        state.selectedShelter.occupied = orig.occupied;
+        openShelterModal(state.selectedShelter.id);
+        renderShelterCards();
+        renderShelterMarkers();
+        updateOverviewStats();
+        showToast("Reset to initial values.");
+      }
+    }
+
+    function openPassModal(shelterId) {
+      const s = state.shelters.find(item => item.id === (shelterId || (state.selectedShelter ? state.selectedShelter.id : 'KN-201')));
+      if (!s) return;
+
+      document.getElementById('passShelterName').innerText = s.name;
+      document.getElementById('passShelterAddress').innerText = s.address;
+      const code = "PASS-" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('passBadgeCode').innerText = code;
+
+      const qrEl = document.getElementById('qrcodeContainer');
+      qrEl.innerHTML = "";
+      new QRCode(qrEl, {
+        text: JSON.stringify({ pass: code, shelter: s.name, id: s.id, time: new Date().toISOString() }),
+        width: 128,
+        height: 128,
+        colorDark: "#0f172a",
+        colorLight: "#ffffff"
+      });
+
+      document.getElementById('passModal').classList.add('open');
+      if (window.confetti) window.confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+    }
+
+    function closePassModal() {
+      document.getElementById('passModal').classList.remove('open');
+    }
+
+    // ==========================================
+    // 7. HOSPITALS & MEDICAL MODULE ENGINE
+    // ==========================================
+    function renderHospitals(list) {
+      const container = document.getElementById('hospitals-container');
+      if (!container) return;
+
+      container.innerHTML = list.map(h => `
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-sky-500/40 rounded-2xl p-5 space-y-3 transition shadow-lg">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 class="text-base font-bold text-white">${h.name}</h4>
+              <p class="text-xs text-slate-400">📍 ${h.city} &bull; <b>${h.distanceKm} away</b></p>
+            </div>
+            <span class="px-2.5 py-1 rounded text-[10px] font-black uppercase ${h.status === 'open' ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/30' : 'bg-amber-950 text-amber-400 border border-amber-500/30'}">
+              ${h.statusText}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-center text-xs">
+            <div>
+              <span class="text-[10px] text-slate-400 block">ICU BEDS</span>
+              <strong class="text-emerald-400">${h.icuBeds}</strong>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 block">OXYGEN</span>
+              <strong class="text-sky-400">${h.oxygenStock}</strong>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 block">HELIPAD</span>
+              <strong class="text-amber-400">${h.helipad ? 'Active' : 'None'}</strong>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-300 space-y-0.5">
+            <div>🩸 <b>Blood Stock:</b> ${h.bloodTypes}</div>
+            <div>📞 <b>Hotline:</b> <span class="text-sky-400 font-mono font-bold">${h.phone}</span></div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2 border-t border-slate-800">
+            <a href="tel:${h.phone.replace(/[^0-9+]/g, '')}" class="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold text-center flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-phone"></i> Call Trauma Ward
+            </a>
+            <button onclick="openAmbulanceModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold border border-slate-700">
+              🚨 Ambulance
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderBloodBanks() {
+      const container = document.getElementById('blood-container');
+      if (!container) return;
+
+      container.innerHTML = BLOOD_BANKS.map(b => `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-lg">
+          <h4 class="text-sm font-bold text-red-400">🩸 ${b.name}</h4>
+          <div class="text-xs font-bold text-white bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+            📦 Units: <span class="text-emerald-400">${b.units}</span>
+          </div>
+          <div class="text-[11px] text-slate-400">
+            ⚠️ <b>Rare Stock:</b> ${b.rare}<br/>
+            📞 <b>Hotline:</b> ${b.phone}
+          </div>
+          <a href="tel:${b.phone.replace(/[^0-9+]/g, '')}" class="block w-full py-2 bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/40 rounded-lg text-xs font-bold text-center transition">
+            Request Blood Units
+          </a>
+        </div>
+      `).join('');
+    }
+
+    function filterHospitals(type) {
+      if (type === 'all') renderHospitals(HOSPITALS_LIST);
+      else if (type === 'icu') renderHospitals(HOSPITALS_LIST.filter(h => !h.icuBeds.includes('0')));
+      else if (type === 'burn') renderHospitals(HOSPITALS_LIST.filter(h => h.burnUnit));
+    }
+
+    // CPR Audio Metronome Engine (110 BPM Synthesizer)
+    function toggleCPRMetronome() {
+      const btn = document.getElementById('cprBtn');
+      const heart = document.getElementById('cprHeart');
+
+      if (isMetronomePlaying) {
+        clearInterval(metronomeTimer);
+        isMetronomePlaying = false;
+        btn.innerHTML = `<i class="fa-solid fa-play"></i> Start 110 BPM Metronome`;
+        btn.className = "px-6 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-red-600/30 whitespace-nowrap";
+        heart.classList.remove('beating');
+        showToast("CPR Metronome Stopped", "info");
+      } else {
+        isMetronomePlaying = true;
+        btn.innerHTML = `<i class="fa-solid fa-stop"></i> Stop Metronome`;
+        btn.className = "px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-sm flex items-center gap-2 transition border border-slate-700 whitespace-nowrap";
+        heart.classList.add('beating');
+
+        playClickSound();
+        metronomeTimer = setInterval(playClickSound, 545);
+        showToast("❤️ CPR Metronome running at 110 BPM", "success");
+      }
+    }
+
+    function playClickSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.08);
+      } catch (e) {}
+    }
+
+    // Ambulance Modal
+    function openAmbulanceModal() { document.getElementById('ambulanceModal').classList.add('open'); }
+    function closeAmbulanceModal() { document.getElementById('ambulanceModal').classList.remove('open'); }
+
+    function dispatchAmbulance(e) {
+      e.preventDefault();
+      const cond = document.getElementById('amb-condition').value;
+      const loc = document.getElementById('amb-location').value;
+      const phone = document.getElementById('amb-phone').value;
+      const vic = document.getElementById('amb-victims').value;
+
+      closeAmbulanceModal();
+      showToast(`🚑 AMBULANCE DISPATCHED to ${loc}! ETA: 5-8 mins.`, "success");
+    }
+
+    // ==========================================
+    // 8. EMERGENCY SOS & RESCUE ENGINE
+    // ==========================================
+    function selectEmergencyType(type, btn) {
+      currentEmergencyType = type;
+      document.querySelectorAll('.emergency-type-btn').forEach(b => {
+        b.classList.remove('active', 'border-rose-500', 'bg-rose-600', 'text-white');
+        b.classList.add('border-slate-700', 'bg-slate-800/90', 'text-slate-300');
+      });
+      btn.classList.add('active', 'border-rose-500', 'bg-rose-600', 'text-white');
+      btn.classList.remove('border-slate-700', 'bg-slate-800/90', 'text-slate-300');
+      showToast(`Selected: ${type}`, 'info');
+    }
+
+    function triggerSOS() {
+      const btn = document.getElementById('sosMainBtn');
+      btn.classList.add('scale-95');
+      setTimeout(() => btn.classList.remove('scale-95'), 200);
+
+      document.getElementById('incidentId').innerText = 'DIS-' + Math.floor(100000 + Math.random() * 900000);
+      document.getElementById('dispatchSimulator').classList.remove('hidden');
+
+      fetchLocation(false);
+      showToast(`🚨 SOS Broadcast Triggered: ${currentEmergencyType}`, "warning");
+    }
+
+    function fetchLocation(isManual) {
+      const coordsText = document.getElementById('locationCoords');
+      const badge = document.getElementById('gpsStatusBadge');
+
+      coordsText.innerText = "Locating satellite coordinates...";
+      badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-amber-400"></i> Locating...';
+
+      if (navigator.geolocation && location.protocol !== 'file:') {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => applySOSLocation(pos.coords.latitude, pos.coords.longitude, "GPS Satellite"),
+          () => applySOSLocation(state.userLocation.lat, state.userLocation.lng, "Default Zone"),
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      } else {
+        applySOSLocation(state.userLocation.lat, state.userLocation.lng, "Network Geolocation");
+      }
+    }
+
+    function applySOSLocation(lat, lng, source) {
+      const coordsText = document.getElementById('locationCoords');
+      const badge = document.getElementById('gpsStatusBadge');
+
+      coordsText.innerHTML = `<span class="text-rose-400 font-bold">${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}</span> (${source})`;
+      badge.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> Locked';
+
+      const mapEl = document.getElementById('map');
+      mapEl.classList.remove('hidden');
+
+      if (!sosMapInstance) {
+        sosMapInstance = L.map('map').setView([lat, lng], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(sosMapInstance);
+        sosMarker = L.marker([lat, lng]).addTo(sosMapInstance).bindPopup(`<b>🚨 SOS Point</b><br>${currentEmergencyType}`).openPopup();
+      } else {
+        sosMapInstance.setView([lat, lng], 14);
+        if (sosMarker) sosMarker.setLatLng([lat, lng]).bindPopup(`<b>🚨 SOS Point</b><br>${currentEmergencyType}`).openPopup();
+        sosMapInstance.invalidateSize();
+      }
+    }
+
+    function buildSOSMessage() {
+      const coords = `${state.userLocation.lat}, ${state.userLocation.lng}`;
+      return `🚨 *EMERGENCY SOS ALERT* 🚨\n\n• *Emergency Type:* ${currentEmergencyType}\n• *GPS Location:* ${coords}\n• *Map Link:* https://maps.google.com/?q=${coords}\n\n*Immediate rescue required! Sent via DisasterSOS Hub.*`;
+    }
+
+    function shareWhatsApp() {
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(buildSOSMessage())}`, '_blank');
+    }
+
+    function shareSMS() {
+      const contacts = getContactsFromStorage();
+      const phone = contacts.length > 0 ? contacts[0].phone : "";
+      window.location.href = `sms:${phone}?body=${encodeURIComponent(buildSOSMessage())}`;
+    }
+
+    function copySOSMessage() {
+      navigator.clipboard.writeText(buildSOSMessage()).then(() => showToast("SOS Alert copied to clipboard!", "success"));
+    }
+
+    // Web Audio Siren Alarm
+    function toggleSiren() {
+      const btn = document.getElementById('sirenBtn');
+      const lbl = document.getElementById('sirenLabel');
+
+      if (isSirenPlaying) {
+        stopSiren();
+        btn.classList.remove('bg-rose-600', 'text-white');
+        btn.classList.add('bg-slate-800', 'text-slate-200');
+        if (lbl) lbl.innerText = "Siren";
+        showToast("Siren Stopped", "info");
+      } else {
+        startSiren();
+        btn.classList.remove('bg-slate-800', 'text-slate-200');
+        btn.classList.add('bg-rose-600', 'text-white');
+        if (lbl) lbl.innerText = "Stop Siren";
+        showToast("🚨 Loud Siren Alarm Active!", "warning");
+      }
+    }
+
+    function startSiren() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+        let freq = 600;
+        let up = true;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+
+        sirenInterval = setInterval(() => {
+          if (up) { freq += 50; if (freq >= 1200) up = false; }
+          else { freq -= 50; if (freq <= 500) up = true; }
+          if (audioCtx && audioCtx.state === 'running') osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        }, 40);
+
+        sirenOsc = osc;
+        isSirenPlaying = true;
+      } catch (e) {}
+    }
+
+    function stopSiren() {
+      if (sirenInterval) clearInterval(sirenInterval);
+      if (sirenOsc) { try { sirenOsc.stop(); } catch (e) {} }
+      isSirenPlaying = false;
+    }
+
+    function playWhistle() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2800, ctx.currentTime);
+        gain.gain.setValueAtTime(0.4, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        showToast("Rescue Whistle sounded", "info");
+        setTimeout(() => { try { osc.stop(); ctx.close(); } catch (e) {} }, 2000);
+      } catch (e) {}
+    }
+
+    function toggleStrobe() {
+      const el = document.getElementById('strobeOverlay');
+      isStrobeActive = !isStrobeActive;
+      if (isStrobeActive) {
+        el.classList.remove('hidden');
+        el.classList.add('flex', 'strobe-screen');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('flex', 'strobe-screen');
+      }
+    }
+
+    // Contacts
+    function getContactsFromStorage() {
+      const stored = localStorage.getItem('disaster_emergency_contacts');
+      return stored ? JSON.parse(stored) : [
+        { id: '1', name: 'Emergency Family', phone: '+919876543210', relation: 'Family' },
+        { id: '2', name: 'Emergency Doctor', phone: '+919123456789', relation: 'Doctor' }
+      ];
+    }
+
+    function loadPersonalContacts() {
+      const contacts = getContactsFromStorage();
+      const container = document.getElementById('personalContactsList');
+      if (!container) return;
+
+      container.innerHTML = contacts.map(c => `
+        <div class="flex items-center justify-between p-2.5 bg-slate-950 border border-slate-800 rounded-xl">
+          <div>
+            <div class="text-xs font-bold text-white">${c.name} <span class="text-[10px] text-slate-400">(${c.relation})</span></div>
+            <div class="text-[11px] font-mono text-slate-400">${c.phone}</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <a href="tel:${c.phone}" class="p-1.5 bg-emerald-600/20 text-emerald-400 rounded-lg text-xs hover:bg-emerald-600 hover:text-white transition">
+              <i class="fa-solid fa-phone"></i>
+            </a>
+            <button onclick="deleteContact('${c.id}')" class="p-1.5 bg-slate-800 text-slate-400 hover:text-red-400 rounded-lg text-xs transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openAddContactModal() { document.getElementById('contactModal').classList.add('open'); }
+    function closeAddContactModal() { document.getElementById('contactModal').classList.remove('open'); }
+
+    function saveEmergencyContact(e) {
+      e.preventDefault();
+      const name = document.getElementById('modalContactName').value.trim();
+      const phone = document.getElementById('modalContactPhone').value.trim();
+      const relation = document.getElementById('modalContactRelation').value.trim();
+      if (!name || !phone) return;
+
+      const contacts = getContactsFromStorage();
+      contacts.push({ id: Date.now().toString(), name, phone, relation: relation || 'Contact' });
+      localStorage.setItem('disaster_emergency_contacts', JSON.stringify(contacts));
+      loadPersonalContacts();
+      closeAddContactModal();
+      showToast(`Added ${name} to contacts!`, "success");
+    }
+
+    function deleteContact(id) {
+      let contacts = getContactsFromStorage().filter(c => c.id !== id);
+      localStorage.setItem('disaster_emergency_contacts', JSON.stringify(contacts));
+      loadPersonalContacts();
+      showToast("Contact deleted", "info");
+    }
+
+    function broadcastToAllPersonalContacts() {
+      const contacts = getContactsFromStorage();
+      if (contacts.length === 0) {
+        showToast("No contacts saved.", "warning");
+        return;
+      }
+      showToast(`Broadcasting SOS alert to ${contacts.length} saved contacts...`, "success");
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(buildSOSMessage())}`, '_blank');
+    }
+
+    function filterHelplines() {
+      const q = document.getElementById('helplineSearch').value.toLowerCase();
+      document.querySelectorAll('.helpline-card').forEach(card => {
+        card.style.display = card.innerText.toLowerCase().includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    // ==========================================
+    // 9. AUTH MODAL & TOAST
+    // ==========================================
+    function openAuthModal(mode) {
+      document.getElementById('authModalTitle').innerText = mode === 'admin' ? 'Admin Portal Login' : 'User Login';
+      document.getElementById('authModal').classList.add('open');
+    }
+    function closeAuthModal() { document.getElementById('authModal').classList.remove('open'); }
+    function switchAuthMode(mode) { openAuthModal(mode); }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      closeAuthModal();
+      showToast("✅ Authenticated successfully! Welcome to DisasterSOS.", "success");
+    }
+
+    function showToast(message, type = "info") {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toastMessage');
+      const icon = document.getElementById('toastIcon');
+
+      msg.innerText = message;
+      if (type === "success") icon.className = "fa-solid fa-circle-check text-emerald-400 text-base";
+      else if (type === "error") icon.className = "fa-solid fa-circle-xmark text-rose-400 text-base";
+      else if (type === "warning") icon.className = "fa-solid fa-triangle-exclamation text-amber-400 text-base";
+      else icon.className = "fa-solid fa-circle-info text-sky-400 text-base";
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3500);
+    }
+  </script>
+</body>
+</html>
